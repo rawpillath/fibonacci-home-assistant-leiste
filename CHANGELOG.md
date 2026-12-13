@@ -1,0 +1,22 @@
+# Änderungen
+ 
+## 1.4.0
+- Einstellbare Breite und horizontale Ansicht. Die bisherige vertikale Größe bleibt Standard.
+ 
+## 1.3.1
+- Geräte durch Ziehen sortieren; eingeblendete Geräte lassen sich gesammelt nach oben verschieben.
+ 
+## 1.3.0
+- Erster Start auf Englisch mit Sprachauswahl vor dem Login. Die gewählte Sprache bleibt gespeichert.
+ 
+## 1.2.2
+- „Oben fixieren“ überprüft den tatsächlichen Windows-Fensterstatus. Eine Raute zeigt die aktive Fixierung an.
+
+## 1.2.1
+- Untermenüs haben eine klar beschriftete Schaltfläche „Zurück“.
+- Das Menü bleibt beim Wechsel zwischen Durchsichtig und Deckend offen.
+- Sichtbare Geräte lassen sich sortieren; die Reihenfolge bleibt gespeichert.
+
+## 1.2
+- Kompakte Farbtasten, auswählbare Geräte und fünf Sprachen.
+- Schnellere Zustandsaktualisierung und überarbeiteter Login mit Hilfe.

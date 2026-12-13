@@ -1,0 +1,10 @@
+config.json
+cfg-*
+.env
+.env.*
+*.pem
+*.key
+*.local
+*.exe
+*.zip
+*.log
