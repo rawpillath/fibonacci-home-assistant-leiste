@@ -1,4 +1,4 @@
-HOME ASSISTANT QUICK BAR | 1.5.0 | ROLLOS UND FI-SYMBOL
+HOME ASSISTANT QUICK BAR | 1.5.1 | KLICKSCHUTZ
 Windows 10/11, x64 • portable • kein Installer, kein Browser
 
 1. ZIP entpacken und Home-Assistant-Quick-Bar.exe öffnen. Läuft die alte Leiste
@@ -54,3 +54,7 @@ unter MIT-Lizenz. Die ZIP enthält keine Zugangsdaten. Die EXE ist nicht
 digital signiert. Lizenz und Drittanbieterhinweise liegen bei. Quellcode und frühere
 Versionen findest du auf der öffentlichen GitHub-Releases-Seite.
 Keine offizielle App des Home-Assistant-Projekts.
+
+Klickschutz: Auf derselben Kachel drücken und loslassen. Außerhalb wird
+kein Schaltbefehl gesendet. Auch Rollo-Ziehen außerhalb der Kachel beenden
+sendet keinen Befehl. Mit --demo startet die App ohne gespeicherten Login.

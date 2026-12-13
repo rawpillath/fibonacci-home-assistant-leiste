@@ -1,5 +1,12 @@
 # Changelog / Änderungen
 
+## 1.5.1
+
+- Lights and switches only activate after pressing and releasing on the same tile. Moving away, scrolling, losing focus or changing the tile cancels the click.
+- Cover positions are only sent when the drag ends inside the tile.
+- Run with `--demo` for example devices without loading or storing a Home Assistant login.
+- Added regression tests for cancelled clicks, changing targets, and duplicate releases.
+
 ## 1.5.0
 
 - English: Window-cover tiles, drag-to-position controls and a new Fi application icon. The project is now called Home Assistant Quick Bar.

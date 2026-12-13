@@ -18,8 +18,6 @@ var G = syscall.NewLazyDLL("gdi32.dll")
 var K = syscall.NewLazyDLL("kernel32.dll")
 var C = syscall.NewLazyDLL("crypt32.dll")
 
-type rect struct{ L, T, R, B int32 }
-type point struct{ X, Y int32 }
 type wc struct {
 	Size, Style                        uint32
 	Proc                               uintptr
@@ -100,6 +98,7 @@ type config struct {
 }
 
 var prefs = config{Pinned: true}
+var demoOnly bool
 
 func file() string {
 	f, e := os.UserConfigDir()
@@ -122,6 +121,9 @@ func load() {
 	}
 }
 func save() bool {
+	if demoOnly {
+		return true
+	}
 	f := file()
 	if f == "" || os.MkdirAll(filepath.Dir(f), 0700) != nil {
 		return false
@@ -168,6 +170,8 @@ var pinActual bool
 var pinNotice string
 var accountSetup bool
 var boxEntities = map[int]string{}
+var switchTiles = map[int]switchTile{}
+var switchDown switchPress
 var pendingID string
 var coverMsg string
 var status string
@@ -405,7 +409,9 @@ func drawPanel(dc uintptr) {
 		if signed {
 			op = "Verbindung ändern"
 		}
-		rowBtn(dc, 16, height-49, width-32, 34, op, 15, accent, bg)
+		if !demoOnly {
+			rowBtn(dc, 16, height-49, width-32, 34, op, 15, accent, bg)
+		}
 	case "help":
 		markTitle(dc, "IP und Token einrichten")
 		paragraph(dc, rct(16, 60, width-32, 67), "1. Öffne Home Assistant im Browser. Falls .local nicht funktioniert, nutze die IP aus deinem Router oder die Adresse, die du sonst verwendest.", fg)
@@ -488,6 +494,7 @@ func drawPanel(dc uintptr) {
 func draw(dc uintptr) {
 	boxes = nil
 	clear(boxEntities)
+	clear(switchTiles)
 	bgGlass(dc)
 	if overlay != "" {
 		drawPanel(dc)
@@ -575,7 +582,7 @@ func draw(dc uintptr) {
 			if e.State != "off" && e.State != "on" {
 				col, ink = panel, ash
 			}
-			if (online || demo) && pendingID != e.ID && (e.State == "on" || e.State == "off") {
+			if (online || demo) && pendingID == "" && (e.State == "on" || e.State == "off") {
 				id = 1000 + page + j
 			}
 			name := e.Name()
@@ -597,6 +604,9 @@ func draw(dc uintptr) {
 				drawCover(dc, rct(x, y, w, 29), e, id)
 			} else {
 				button(dc, x, y, w, 29, name, id, col, ink)
+				if id != 0 {
+					switchTiles[id] = switchTile{e.ID, e.State, rct(x, y, w, 29)}
+				}
 			}
 			if id != 0 {
 				boxEntities[id] = e.ID
@@ -667,6 +677,11 @@ func workArea(x, y int) rect {
 	return out
 }
 func resize(w, h int) {
+	cancelSwitchPress()
+	if coverDrag.id != "" {
+		finishCoverDrag(0, 0, true)
+	}
+	clear(switchTiles)
 	var old rect
 	call(U, "GetWindowRect", W, ptr(&old))
 	x, y := int(old.L), int(old.T)
@@ -888,7 +903,7 @@ func poll() {
 	}()
 }
 func login() {
-	if busy || !setup || overlay != "" {
+	if demoOnly || busy || !setup || overlay != "" {
 		return
 	}
 	b, e := baseURL(val(Addr))
@@ -968,6 +983,9 @@ func updateCoverDrag(x int) {
 }
 
 func finishCoverDrag(x, y int, cancel bool) {
+	if !cancel && (!cursorOnTile(W, coverDrag.tile) || !coverDrag.tile.contains(point{int32(x), int32(y)})) {
+		cancel = true
+	}
 	if !cancel {
 		updateCoverDrag(x)
 	}
@@ -1178,7 +1196,7 @@ func hitAction(id int) {
 	case 14:
 		showOverlay("help")
 	case 15:
-		if !busy {
+		if !demoOnly && !busy {
 			status = ""
 			accountSetup = true
 			changeView(true)
@@ -1257,24 +1275,7 @@ func hitAction(id int) {
 			toggleVisible(entityID)
 			return
 		}
-		if entityID, ok := boxEntities[id]; ok && overlay == "" && !setup && pendingID == "" {
-			for i, e := range entities {
-				if e.ID != entityID {
-					continue
-				}
-				if demo {
-					if e.State == "on" {
-						entities[i].State = "off"
-					} else {
-						entities[i].State = "on"
-					}
-					invalidate()
-				} else if online {
-					change(e)
-				}
-				break
-			}
-		}
+
 	}
 }
 
@@ -1390,6 +1391,62 @@ func finishDrag(x, y int, cancel bool) {
 
 var editBrush uintptr
 
+// Verify current screen position as well as the queued mouse event. A
+// captured mouse-up can belong to another window or a point off the tile.
+func cursorOnTile(h uintptr, bounds rect) bool {
+	var at point
+	if call(U, "GetCursorPos", ptr(&at)) == 0 {
+		return false
+	}
+	packed := uintptr(uint32(at.X)) | uintptr(uint64(uint32(at.Y))<<32)
+	return call(U, "WindowFromPoint", packed) == h &&
+		call(U, "ScreenToClient", h, ptr(&at)) != 0 && bounds.contains(at)
+}
+
+func cancelSwitchPress() {
+	if switchDown.tile.id == "" {
+		return
+	}
+	switchDown = switchPress{}
+	if W != 0 && call(U, "GetCapture") == W {
+		call(U, "ReleaseCapture")
+	}
+}
+
+func releaseSwitch(h uintptr, at point) {
+	var painted switchTile
+	for _, tile := range switchTiles {
+		if tile.bounds.contains(at) {
+			painted = tile
+			break
+		}
+	}
+	ready := !setup && overlay == "" && pendingID == "" && (demo || online) &&
+		call(U, "GetCapture") == h && cursorOnTile(h, painted.bounds)
+	for i, e := range entities {
+		if e.ID != switchDown.tile.id {
+			continue
+		}
+		if switchDown.release(painted, e, at, int32(sc(5)), ready) {
+			if demo {
+				if e.State == "on" {
+					entities[i].State = "off"
+				} else {
+					entities[i].State = "on"
+				}
+				invalidate()
+			} else {
+				change(e)
+			}
+		}
+		break
+	}
+	switchDown = switchPress{}
+	if call(U, "GetCapture") == h {
+		call(U, "ReleaseCapture")
+	}
+}
+
 func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 	switch m {
 	case 0x000F:
@@ -1422,6 +1479,7 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 		call(G, "SetBkColor", w, panel)
 		return editBrush
 	case 0x0201:
+		cancelSwitchPress()
 		x, y := int32(int16(l)), int32(int16(l>>16))
 		for _, b := range boxes {
 			r := b.R
@@ -1433,9 +1491,19 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 						return 0
 					}
 				}
+				if tile, ok := switchTiles[b.ID]; ok {
+					if !setup && overlay == "" && pendingID == "" && (demo || online) && cursorOnTile(h, r) {
+						switchDown = switchPress{tile: tile, start: point{x, y}}
+						call(U, "SetCapture", h)
+						if call(U, "GetCapture") != h {
+							switchDown = switchPress{}
+						}
+					}
+					return 0
+				}
 				if overlay == "" && !setup && pendingID == "" && (demo || online) {
 					id := boxEntities[b.ID]
-					if domain(id) == "cover" {
+					if domain(id) == "cover" && cursorOnTile(h, r) {
 						for _, e := range entities {
 							if e.ID == id && coverAvailable(e) {
 								_, binary := coverButtonTarget(e)
@@ -1464,6 +1532,12 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 		}
 		return 0
 	case 0x0200:
+		if switchDown.tile.id != "" {
+			if w&1 == 0 || !switchDown.staysInside(point{int32(int16(l)), int32(int16(l >> 16))}, int32(sc(5))) {
+				cancelSwitchPress()
+			}
+			return 0
+		}
 		if coverDrag.id != "" {
 			updateCoverDrag(int(int16(l)))
 			return 0
@@ -1473,6 +1547,10 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 			return 0
 		}
 	case 0x0202:
+		if switchDown.tile.id != "" {
+			releaseSwitch(h, point{int32(int16(l)), int32(int16(l >> 16))})
+			return 0
+		}
 		if coverDrag.id != "" {
 			finishCoverDrag(int(int16(l)), int(int16(l>>16)), false)
 			return 0
@@ -1482,6 +1560,7 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 			return 0
 		}
 	case 0x001F, 0x0215:
+		cancelSwitchPress()
 		if coverDrag.id != "" {
 			finishCoverDrag(0, 0, true)
 			return 0
@@ -1490,12 +1569,18 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 			finishDrag(drag.x, drag.y, true)
 			return 0
 		}
+	case 0x0006:
+		if uint16(w) == 0 {
+			cancelSwitchPress()
+		}
 	case 0x0100:
 		if w == 0x1B && coverDrag.id != "" {
 			finishCoverDrag(0, 0, true)
 			return 0
 		}
 	case 0x020A:
+		cancelSwitchPress()
+		clear(switchTiles)
 		if coverDrag.id != "" {
 			return 0
 		}
@@ -1535,6 +1620,7 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 		consumeWire()
 		return 0
 	case 0x0010:
+		cancelSwitchPress()
 		call(U, "DestroyWindow", h)
 		return 0
 	case 0x0002:
@@ -1551,7 +1637,16 @@ func main() {
 			scale = int(n)
 		}
 	}
-	load()
+	for _, arg := range os.Args[1:] {
+		if arg == "--demo" {
+			demoOnly = true
+		}
+	}
+	if demoOnly {
+		prefs = config{Lang: "de"}
+	} else {
+		load()
+	}
 	Inst = call(K, "GetModuleHandleW", 0)
 	fBig, fBody, fSmall, fBold = font(23, 650), font(15, 400), font(12, 450), font(14, 650)
 	editBrush = brush(panel)
@@ -1589,14 +1684,18 @@ func main() {
 		return
 	}
 	setWindowIcons()
-	changeView(setup)
+	if demoOnly {
+		fake()
+	} else {
+		changeView(setup)
+	}
 	if !hasLanguage(prefs.Lang) {
 		showOverlay("welcome")
 	}
 	call(U, "ShowWindow", W, 5)
 	setPin(prefs.Pinned)
 	call(U, "UpdateWindow", W)
-	if !setup {
+	if !setup && !demo {
 		startLive(active)
 		poll()
 	}
@@ -1609,6 +1708,10 @@ func main() {
 		}
 		if m.Message == 0x100 {
 			if m.W == 27 {
+				if switchDown.tile.id != "" {
+					cancelSwitchPress()
+					continue
+				}
 				if coverDrag.id != "" {
 					finishCoverDrag(0, 0, true)
 					continue
