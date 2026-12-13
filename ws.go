@@ -153,6 +153,9 @@ func follow(ctx context.Context, a API, out func(liveUpdate)) {
 	}
 }
 func liveEntity(es []Entity, up liveUpdate) []Entity {
+	if up.Entity != nil && !supportedEntity(*up.Entity) {
+		up.Entity = nil
+	}
 	for i, e := range es {
 		if e.ID == up.ID {
 			if up.Entity == nil {

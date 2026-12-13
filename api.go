@@ -19,7 +19,10 @@ type Entity struct {
 	State       string `json:"state"`
 	LastUpdated string `json:"last_updated"`
 	Attributes  struct {
-		Name string `json:"friendly_name"`
+		Name        string `json:"friendly_name"`
+		Position    *int   `json:"current_position"`
+		Features    int    `json:"supported_features"`
+		DeviceClass string `json:"device_class"`
 	} `json:"attributes"`
 }
 
@@ -103,6 +106,8 @@ func domain(id string) string {
 		return "switch"
 	case strings.HasPrefix(id, "light.") && len(id) > 6:
 		return "light"
+	case strings.HasPrefix(id, "cover.") && len(id) > 6:
+		return "cover"
 	}
 	return ""
 }
@@ -117,7 +122,7 @@ func (a API) list() ([]Entity, error) {
 	}
 	filtered := es[:0]
 	for _, e := range es {
-		if domain(e.ID) != "" {
+		if supportedEntity(e) {
 			filtered = append(filtered, e)
 		}
 	}
@@ -139,7 +144,7 @@ func (a API) change(ent Entity) error {
 }
 func (a API) changeState(ent Entity) (*Entity, error) {
 	d := domain(ent.ID)
-	if d == "" || (ent.State != "on" && ent.State != "off") {
+	if (d != "switch" && d != "light") || (ent.State != "on" && ent.State != "off") {
 		return nil, errors.New("Dieser Schalter ist gerade nicht verfügbar.")
 	}
 	op := "turn_on"

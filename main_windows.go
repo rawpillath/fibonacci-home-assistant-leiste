@@ -154,6 +154,7 @@ type result struct {
 }
 
 var W, Inst, Addr, Token uintptr
+var brandIcon uintptr
 var width, height int
 var active API
 var entities []Entity
@@ -168,6 +169,7 @@ var pinNotice string
 var accountSetup bool
 var boxEntities = map[int]string{}
 var pendingID string
+var coverMsg string
 var status string
 var res = make(chan result, 2)
 var fBig, fBody, fSmall, fBold uintptr
@@ -233,6 +235,60 @@ func button(dc uintptr, x, y, w, h int, s string, id int, c, ink uintptr) {
 }
 
 const rowStep = 34
+
+type coverDragState struct {
+	id              string
+	tile            rect
+	start, opened   int
+	moved, position bool
+}
+
+var coverDrag coverDragState
+
+func drawCover(dc uintptr, tile rect, e Entity, id int) {
+	opened, known := coverPosition(e)
+	if coverDrag.id == e.ID && coverDrag.moved && coverDrag.position {
+		opened, known = coverDrag.opened, true
+	}
+	base, ink := rgb(69, 60, 85), fg
+	if !coverAvailable(e) {
+		base, ink = panel, ash
+	}
+	round(dc, tile, base, 12)
+	value := "–"
+	if known {
+		closed := 100 - opened
+		value = itoa(closed) + "%"
+		if closed > 0 {
+			if saved := call(G, "SaveDC", dc); saved != 0 {
+				right := int(tile.L) + (int(tile.R-tile.L)*closed)/100
+				call(G, "IntersectClipRect", dc, num(int(tile.L)), num(int(tile.T)), num(right), num(int(tile.B)))
+				round(dc, tile, rgb(41, 110, 93), 12)
+				call(G, "RestoreDC", dc, saved)
+			}
+		}
+	}
+	if pendingID == e.ID || (coverDrag.id != e.ID && (e.State == "opening" || e.State == "closing")) {
+		value = "…"
+	}
+	a, b := tile, tile
+	a.L += int32(sc(8))
+	a.R -= int32(sc(47))
+	b.L = a.R
+	b.R -= int32(sc(5))
+	label(dc, a, e.Name(), fBold, ink, false)
+	label(dc, b, value, fSmall, ink, true)
+	if id != 0 {
+		boxes = append(boxes, hit{tile, id})
+	}
+}
+
+func drawLogo(dc uintptr, x, y, size int) bool {
+	if brandIcon == 0 {
+		return false
+	}
+	return call(U, "DrawIconEx", dc, num(sc(x)), num(sc(y)), brandIcon, num(sc(size)), num(sc(size)), 0, 0, 3) != 0
+}
 
 func shown() []Entity {
 	es := make([]Entity, 0, len(entities))
@@ -356,6 +412,7 @@ func drawPanel(dc uintptr) {
 		paragraph(dc, rct(16, 132, width-32, 65), "2. Klicke unten links auf dein Profil, dann auf Sicherheit. Scrolle zu Langlebige Zugriffstoken.", fg)
 		paragraph(dc, rct(16, 202, width-32, 68), "3. Erstelle einen Token, z. B. „Fibonacci Widget“. Kopiere ihn direkt in dieses Programm. Der Token wird nur einmal angezeigt.", fg)
 		paragraph(dc, rct(16, 280, width-32, 48), "Token wie ein Passwort behandeln und nicht teilen.", amber)
+		paragraph(dc, rct(16, 333, width-32, 69), "Rollos: Kachel nach links oder rechts ziehen. Leer ist offen, voll ist zu. Loslassen zum Fahren.", fg)
 
 	case "lang", "welcome":
 		y := 52
@@ -382,7 +439,7 @@ func drawPanel(dc uintptr) {
 		n := chooserSize()
 		chooserPage = min(chooserPage, max(0, len(es)-n))
 		if len(es) == 0 {
-			txt(dc, rct(14, 113, width-28, 28), "Keine Schalter oder Lampen gefunden.", fSmall, ash, true)
+			txt(dc, rct(14, 113, width-28, 28), "Keine Geräte gefunden.", fSmall, ash, true)
 		}
 		for i := 0; i < n && i+chooserPage < len(es); i++ {
 			j := i + chooserPage
@@ -437,8 +494,10 @@ func draw(dc uintptr) {
 		return
 	}
 	if setup {
-		round(dc, rct(17, 16, 42, 38), accent, 12)
-		label(dc, rct(17, 16, 42, 38), "HA", fBold, bg, true)
+		if !drawLogo(dc, 18, 15, 40) {
+			round(dc, rct(17, 16, 42, 38), accent, 12)
+			label(dc, rct(17, 16, 42, 38), "F", fBold, bg, true)
+		}
 		label(dc, rct(69, 13, 190, 32), "Fibonacci · Home Assistant", fBold, fg, false)
 		if accountSetup {
 			rowBtn(dc, width-177, 14, 79, 30, "Sprache", 13, muted, fg)
@@ -483,7 +542,11 @@ func draw(dc uintptr) {
 	if demo {
 		name, ink = "Demo", accent
 	}
-	txt(dc, rct(12, 3, min(93, width-70), 24), "Zuhause", fBold, fg, false)
+	headerX := 12
+	if drawLogo(dc, 11, 6, 18) {
+		headerX = 33
+	}
+	txt(dc, rct(headerX, 3, min(93-(headerX-12), width-58-headerX), 24), "Zuhause", fBold, fg, false)
 	if pinActual {
 		label(dc, rct(min(105, width-66), 5, 13, 19), "◆", fSmall, accent, true)
 	}
@@ -497,7 +560,7 @@ func draw(dc uintptr) {
 	if len(es) == 0 {
 		b := "Keine Geräte ausgewählt."
 		if len(entities) == 0 {
-			b = "Keine Schalter oder Lampen gefunden."
+			b = "Keine Geräte gefunden."
 		}
 		paragraph(dc, rct(13, 48, width-26, 40), b, ash)
 	} else {
@@ -526,7 +589,15 @@ func draw(dc uintptr) {
 				y = 44
 				w = c
 			}
-			button(dc, x, y, w, 29, name, id, col, ink)
+			if domain(e.ID) == "cover" {
+				_, binary := coverButtonTarget(e)
+				if (online || demo) && pendingID == "" && coverAvailable(e) && (binary || e.Attributes.Features&coverCanPosition != 0) {
+					id = 1000 + page + j
+				}
+				drawCover(dc, rct(x, y, w, 29), e, id)
+			} else {
+				button(dc, x, y, w, 29, name, id, col, ink)
+			}
 			if id != 0 {
 				boxEntities[id] = e.ID
 			}
@@ -546,7 +617,9 @@ func draw(dc uintptr) {
 	}
 	rowBtn(dc, 10, fy, 27, 22, u, up, muted, ash)
 	rowBtn(dc, width-37, fy, 27, 22, d, down, muted, ash)
-	if len(es) > 0 {
+	if coverMsg != "" {
+		txt(dc, rct(40, fy, width-80, 22), coverMsg, fSmall, amber, true)
+	} else if len(es) > 0 {
 		label(dc, rct(40, fy, width-80, 22), itoa(page+1)+"–"+itoa(min(page+n, len(es)))+" / "+itoa(len(es)), fSmall, ash, true)
 	}
 }
@@ -678,7 +751,7 @@ func showOverlay(o string) {
 	case "welcome":
 		resize(333, 307)
 	case "help":
-		resize(411, 359)
+		resize(411, 412)
 	case "account":
 		resize(373, 299)
 	default:
@@ -760,6 +833,7 @@ func startLive(a API) {
 	socketOnline = false
 	polling = false
 	pendingID = ""
+	coverMsg = ""
 	pollTicks = 0
 	var ctx context.Context
 	ctx, cancelLive = context.WithCancel(context.Background())
@@ -838,6 +912,80 @@ func change(e Entity) {
 		publish(result{State: state, Err: err, Mode: "toggle", Gen: g})
 	}()
 }
+func setCoverPosition(e Entity, opened int) {
+	if pendingID != "" || !coverAvailable(e) {
+		return
+	}
+	if current, ok := coverPosition(e); ok && opened == current && (e.State == "open" || e.State == "closed") {
+		return
+	}
+	coverMsg = ""
+	if demo {
+		e.Attributes.Position = &opened
+		e.State = "open"
+		if opened == 0 {
+			e.State = "closed"
+		}
+		entities = liveEntity(entities, liveUpdate{ID: e.ID, Entity: &e})
+		invalidate()
+		return
+	}
+	if !online || active.Base == "" {
+		return
+	}
+	pendingID = e.ID
+	invalidate()
+	a, g := active, generation
+	go func() {
+		state, err := a.setCover(e, opened)
+		publish(result{State: state, Err: err, Mode: "cover", Gen: g})
+	}()
+}
+
+func updateCoverDrag(x int) {
+	d := &coverDrag
+	if d.id == "" || !d.position {
+		return
+	}
+	if !d.moved && absInt(x-d.start) < max(2, sc(3)) {
+		return
+	}
+	d.moved = true
+	opened := coverOpenFromX(x, int(d.tile.L), int(d.tile.R))
+	if opened != d.opened {
+		d.opened = opened
+	}
+	invalidate()
+}
+
+func finishCoverDrag(x, y int, cancel bool) {
+	if !cancel {
+		updateCoverDrag(x)
+	}
+	d := coverDrag
+	coverDrag = coverDragState{}
+	if call(U, "GetCapture") == W {
+		call(U, "ReleaseCapture")
+	}
+	invalidate()
+	if cancel || d.id == "" || overlay != "" || setup {
+		return
+	}
+	for _, e := range entities {
+		if e.ID != d.id || !coverAvailable(e) {
+			continue
+		}
+		if d.position && d.moved && e.Attributes.Features&coverCanPosition != 0 {
+			setCoverPosition(e, d.opened)
+		} else if !d.position && absInt(x-d.start) < max(2, sc(3)) && x >= int(d.tile.L) && x < int(d.tile.R) && y >= int(d.tile.T) && y < int(d.tile.B) {
+			if opened, ok := coverButtonTarget(e); ok {
+				setCoverPosition(e, opened)
+			}
+		}
+		return
+	}
+}
+
 func saveOrWarn() {
 	if !save() {
 		status = "Einstellungen konnten nicht gespeichert werden."
@@ -881,9 +1029,12 @@ func consume() {
 	if r.Gen != generation {
 		return
 	}
-	if r.Mode == "toggle" {
+	if r.Mode == "toggle" || r.Mode == "cover" {
 		pendingID = ""
 		if r.Err != nil {
+			if r.Mode == "cover" {
+				coverMsg = "Rollo: Fehler"
+			}
 			status = r.Err.Error()
 			invalidate()
 			return
@@ -893,7 +1044,7 @@ func consume() {
 			entities = liveEntity(entities, liveUpdate{ID: r.State.ID, Entity: r.State})
 			revision++
 		}
-		if r.State == nil || !socketOnline {
+		if r.Mode == "cover" || r.State == nil || !socketOnline {
 			poll()
 		}
 	} else if r.Mode == "poll" {
@@ -936,6 +1087,20 @@ func fake() {
 		}
 		entities = append(entities, e)
 	}
+	var covers []Entity
+	for i, p := range []int{25, 100, 0} {
+		e := Entity{ID: "cover.fibonacci_demo_" + strconv.Itoa(i), State: "open"}
+		if p == 0 {
+			e.State = "closed"
+		}
+		e.Attributes.Name = "Rollo " + strconv.Itoa(i+1)
+		e.Attributes.DeviceClass = "shutter"
+		e.Attributes.Features = coverCanOpen | coverCanClose | coverCanPosition
+		e.Attributes.Position = &p
+		covers = append(covers, e)
+	}
+	entities = append(covers, entities...)
+	coverMsg = ""
 	demo = true
 	online = false
 	status = ""
@@ -1259,6 +1424,24 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 						return 0
 					}
 				}
+				if overlay == "" && !setup && pendingID == "" && (demo || online) {
+					id := boxEntities[b.ID]
+					if domain(id) == "cover" {
+						for _, e := range entities {
+							if e.ID == id && coverAvailable(e) {
+								_, binary := coverButtonTarget(e)
+								position := e.Attributes.Features&coverCanPosition != 0
+								if position || binary {
+									coverMsg = ""
+									coverDrag = coverDragState{id: id, tile: r, start: int(x), position: position}
+									call(U, "SetCapture", h)
+								}
+								break
+							}
+						}
+						return 0
+					}
+				}
 				hitAction(b.ID)
 				return 0
 			}
@@ -1272,21 +1455,41 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 		}
 		return 0
 	case 0x0200:
+		if coverDrag.id != "" {
+			updateCoverDrag(int(int16(l)))
+			return 0
+		}
 		if drag.source != "" {
 			dragMove(int(int16(l)), int(int16(l>>16)))
 			return 0
 		}
 	case 0x0202:
+		if coverDrag.id != "" {
+			finishCoverDrag(int(int16(l)), int(int16(l>>16)), false)
+			return 0
+		}
 		if drag.source != "" {
 			finishDrag(int(int16(l)), int(int16(l>>16)), false)
 			return 0
 		}
-	case 0x0215:
+	case 0x001F, 0x0215:
+		if coverDrag.id != "" {
+			finishCoverDrag(0, 0, true)
+			return 0
+		}
 		if drag.source != "" {
 			finishDrag(drag.x, drag.y, true)
 			return 0
 		}
+	case 0x0100:
+		if w == 0x1B && coverDrag.id != "" {
+			finishCoverDrag(0, 0, true)
+			return 0
+		}
 	case 0x020A:
+		if coverDrag.id != "" {
+			return 0
+		}
 		if !setup {
 			if int16(w>>16) > 0 {
 				hitAction(6)
@@ -1344,7 +1547,11 @@ func main() {
 	fBig, fBody, fSmall, fBold = font(23, 650), font(15, 400), font(12, 450), font(14, 650)
 	editBrush = brush(panel)
 	class := wide("HomeAssistantLeisteNative")
-	c := wc{Proc: syscall.NewCallback(wnd), Instance: Inst, Cursor: call(U, "LoadCursorW", 0, 32512), Name: class}
+	// Numeric ID 1 is the RT_GROUP_ICON generated from the Fibonacci SVG/ICO.
+	brandIcon = call(U, "LoadImageW", Inst, 1, 1, num(sc(48)), num(sc(48)), 0x8000)
+	largeIcon := call(U, "LoadIconW", Inst, 1)
+	smallIcon := call(U, "LoadImageW", Inst, 1, 1, num(sc(16)), num(sc(16)), 0x8000)
+	c := wc{Proc: syscall.NewCallback(wnd), Instance: Inst, Cursor: call(U, "LoadCursorW", 0, 32512), Name: class, Icon: largeIcon, Small: smallIcon}
 	c.Size = uint32(unsafe.Sizeof(c))
 	if call(U, "RegisterClassExW", ptr(&c)) == 0 {
 		return

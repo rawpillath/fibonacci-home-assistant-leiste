@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">Fibonacci — Fi</title>
+  <rect x="3" y="3" width="154" height="154" rx="39" fill="#171526" stroke="#413951" stroke-width="2"/>
+  <path d="M47 115V45H88M47 78H81M113 76V115" fill="none" stroke="#80EDCB" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="113" cy="49" r="8" fill="#80EDCB"/>
+</svg>

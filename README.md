@@ -1,14 +1,17 @@
 # Fibonacci Home Assistant Leiste
 
+<img src="Fibonacci-Fi-Logo.png" alt="Fibonacci Fi logo" width="64">
+
 ![Demo preview of the vertical and horizontal Fibonacci layouts / Demo-Vorschau beider Ansichten](fibonacci-preview.png)
 
 ## English
 
-A portable desktop strip for **Windows 10/11 x64** to control your Home Assistant lights and switches. No browser or installer required.
+A portable desktop strip for **Windows 10/11 x64** to control your Home Assistant lights, switches, and window covers. No browser or installer required.
 
 - A movable, translucent window. Vertical by default; horizontal and adjustable width are optional.
 - Pick the devices you want to show. Drag them to reorder, or move all visible devices to the top.
-- Toggle devices with a click. Green means on. Updates are live when the connection supports it.
+- Click to toggle lights and switches. Green means on. Updates are live when the connection supports it.
+- Drag a cover tile left or right, then release to move it. Empty is fully open; filled is fully closed. Intermediate positions require position support in Home Assistant. Open/close-only covers use a click.
 - Choose your language at first launch: English, German, Turkish, Arabic or Russian.
 
 ### Get started
@@ -23,11 +26,12 @@ There’s no telemetry. The app connects only to the Home Assistant address you 
 
 ## Deutsch
 
-Eine portable Desktop-Leiste für **Windows 10/11 x64**, mit der du Lampen und Schalter in Home Assistant bedienst. Kein Browser und keine Installation nötig.
+Eine portable Desktop-Leiste für **Windows 10/11 x64**, mit der du Lampen, Schalter und Rollos in Home Assistant bedienst. Kein Browser und keine Installation nötig.
 
 - Verschiebbares, transparentes Fenster. Vertikal ist Standard; horizontal und eine andere Breite sind wählbar.
 - Geräte auswählen und per Ziehen sortieren oder alle eingeblendeten Geräte nach oben verschieben.
-- Per Klick schalten. Grün heißt an. Zustände aktualisieren sich bei unterstützter Verbindung live.
+- Lampen und Schalter per Klick bedienen. Grün heißt an. Zustände aktualisieren sich bei unterstützter Verbindung live.
+- Rollo-Kachel nach links oder rechts ziehen und loslassen. Leer heißt ganz offen, voll heißt ganz zu. Zwischenpositionen setzen Positionsunterstützung in Home Assistant voraus. Reine Auf/Zu-Geräte werden per Klick bedient.
 - Beim ersten Start Englisch, Deutsch, Türkisch, Arabisch oder Russisch auswählen.
 
 ### So startest du

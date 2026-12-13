@@ -1,4 +1,4 @@
-FIBONACCI · HOME ASSISTANT LEISTE | 1.4.0 KOMPAKT
+FIBONACCI · HOME ASSISTANT LEISTE | 1.5.0 | ROLLOS UND FI-SYMBOL
 Windows 10/11, x64 • portable • kein Installer, kein Browser
 
 1. ZIP entpacken und Home-Assistant-Leiste.exe öffnen. Läuft die alte Leiste
@@ -8,15 +8,17 @@ Windows 10/11, x64 • portable • kein Installer, kein Browser
    auf Englisch und wird gespeichert. Dann die Home-Assistant-Adresse
    eintragen. Im Heimnetz
    z. B. http://homeassistant.local:8123. Wenn der Name nicht funktioniert,
-   direkt die lokale IP eingeben, z. B. 192.168.1.25. Port 8123 wird bei
+   direkt die lokale IP eingeben. Port 8123 wird bei
    alleiniger IP ergänzt. Für einen anderen Port die vollständige URL angeben.
    Kein Port-Forwarding nötig. Externe Adressen benötigen HTTPS.
 3. Home Assistant im Browser öffnen: Profil → Sicherheit → Langlebige
    Zugriffstoken → Token erstellen. Den einmalig angezeigten Token direkt
    in der Leiste einfügen, nicht teilen. Die Hilfe steht auch beim Login.
 4. Eine Kachel klicken: Grün bedeutet EIN, Dunkelviolett AUS. Die Kachel
-   ist der Knopf, kein separater Regler. Die Leiste zeigt Schalter und
-   Lampen; andere Entitätstypen, z. B. Rollläden, werden nicht angezeigt.
+   ist der Knopf, kein separater Regler. Für Rollos ziehst du den Füllstand
+   auf der Kachel: links/leer = ganz offen, rechts/voll = ganz zu. Erst
+   beim Loslassen fährt das Rollo. Geräte ohne Positionsfunktion bieten
+   per Klick nur Öffnen oder Schließen, soweit unterstützt.
 5. Menü ≡ → Sichtbare Geräte: gewünschte Kacheln auswählen. Das Menü
    bietet außerdem Login-Status, Sprache, Hilfe, Aktualisieren, Fixierung
    und Transparenz. In der Geräteauswahl ein Gerät mit der Maus festhalten
@@ -49,5 +51,6 @@ Einstellungen: %APPDATA%\HomeAssistantLeiste\config.json.
 
 Copyright © 2026 Fibonacci. Frei nutzbar, änderbar und weitergebbar
 unter MIT-Lizenz. Die ZIP enthält keine Zugangsdaten. Die EXE ist nicht
-digital signiert. Quellcode, Lizenz und Drittanbieterhinweise liegen bei.
+digital signiert. Lizenz und Drittanbieterhinweise liegen bei. Quellcode und frühere
+Versionen findest du auf der öffentlichen GitHub-Releases-Seite.
 Keine offizielle App des Home-Assistant-Projekts.

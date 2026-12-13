@@ -1,5 +1,10 @@
-# Änderungen
- 
+# Changelog / Änderungen
+
+## 1.5.0
+
+- English: Window-cover tiles, drag-to-position controls and a new Fi application icon.
+- Deutsch: Rollo-Kacheln mit Positionssteuerung per Ziehen und neues Fi-App-Symbol.
+
 ## 1.4.0
 - Einstellbare Breite und horizontale Ansicht. Die bisherige vertikale Größe bleibt Standard.
  
