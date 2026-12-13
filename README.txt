@@ -1,7 +1,7 @@
-FIBONACCI · HOME ASSISTANT LEISTE | 1.5.0 | ROLLOS UND FI-SYMBOL
+HOME ASSISTANT QUICK BAR | 1.5.0 | ROLLOS UND FI-SYMBOL
 Windows 10/11, x64 • portable • kein Installer, kein Browser
 
-1. ZIP entpacken und Home-Assistant-Leiste.exe öffnen. Läuft die alte Leiste
+1. ZIP entpacken und Home-Assistant-Quick-Bar.exe öffnen. Läuft die alte Leiste
    noch, zuerst schließen. Unter demselben Windows-Konto werden ihre
    gespeicherten Zugangsdaten übernommen.
 2. Beim ersten Start zuerst die Sprache auswählen. Die Auswahl erscheint

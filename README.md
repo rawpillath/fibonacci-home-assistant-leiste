@@ -1,8 +1,8 @@
-# Fibonacci Home Assistant Leiste
+# Home Assistant Quick Bar
 
-<img src="Fibonacci-Fi-Logo.png" alt="Fibonacci Fi logo" width="64">
+<img src="Fibonacci-Fi-Logo.png" alt="Fi app icon" width="64">
 
-![Demo preview of the vertical and horizontal Fibonacci layouts / Demo-Vorschau beider Ansichten](fibonacci-preview.png)
+![Demo preview of the vertical and horizontal Quick Bar layouts / Demo-Vorschau beider Ansichten](fibonacci-preview.png)
 
 ## English
 
@@ -16,7 +16,7 @@ A portable desktop strip for **Windows 10/11 x64** to control your Home Assistan
 
 ### Get started
 
-1. Download the **Windows ZIP** from [Releases](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest), extract it and open `Home-Assistant-Leiste.exe`. The executable is unsigned.
+1. Download the **Windows ZIP** from [Releases](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest), extract it and open `Home-Assistant-Quick-Bar.exe`. The executable is unsigned.
 2. Try **Demo** or enter your Home Assistant address. If `homeassistant.local` doesn’t work, use the local IP address.
 3. In Home Assistant, go to **Profile → Security → Long-lived access tokens**. Create a token and paste it into the app. It stays encrypted on your Windows account. Don’t share it.
 
@@ -36,7 +36,7 @@ Eine portable Desktop-Leiste für **Windows 10/11 x64**, mit der du Lampen, Scha
 
 ### So startest du
 
-1. Die **Windows-ZIP** unter [Releases](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest) herunterladen, entpacken und `Home-Assistant-Leiste.exe` öffnen. Die EXE ist nicht digital signiert.
+1. Die **Windows-ZIP** unter [Releases](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest) herunterladen, entpacken und `Home-Assistant-Quick-Bar.exe` öffnen. Die EXE ist nicht digital signiert.
 2. **Demo** ausprobieren oder deine Home-Assistant-Adresse eintragen. Falls `homeassistant.local` nicht funktioniert, die lokale IP verwenden.
 3. In Home Assistant unter **Profil → Sicherheit → Langlebige Zugriffstoken** einen Token erstellen und in der App einfügen. Er bleibt verschlüsselt in deinem Windows-Konto. Gib ihn nicht weiter.
 
@@ -50,7 +50,7 @@ Go 1.25 or newer / Go 1.25 oder neuer. The separate source ZIP in Releases inclu
 
 ```sh
 go test -mod=mod ./...
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -mod=mod -buildvcs=false -trimpath -ldflags="-s -w -H windowsgui" -o Home-Assistant-Leiste.exe .
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -mod=mod -buildvcs=false -trimpath -ldflags="-s -w -H windowsgui" -o Home-Assistant-Quick-Bar.exe .
 ```
 
 **License / Lizenz:** [MIT](LICENSE), © 2026 Fibonacci. Not affiliated with Home Assistant / Nicht mit Home Assistant verbunden.

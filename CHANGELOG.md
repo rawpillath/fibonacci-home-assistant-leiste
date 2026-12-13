@@ -2,8 +2,8 @@
 
 ## 1.5.0
 
-- English: Window-cover tiles, drag-to-position controls and a new Fi application icon.
-- Deutsch: Rollo-Kacheln mit Positionssteuerung per Ziehen und neues Fi-App-Symbol.
+- English: Window-cover tiles, drag-to-position controls and a new Fi application icon. The project is now called Home Assistant Quick Bar.
+- Deutsch: Rollo-Kacheln mit Positionssteuerung per Ziehen und neues Fi-App-Symbol. Der neue App-Name ist Home Assistant Quick Bar.
 
 ## 1.4.0
 - Einstellbare Breite und horizontale Ansicht. Die bisherige vertikale Größe bleibt Standard.

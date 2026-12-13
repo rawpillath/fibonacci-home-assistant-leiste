@@ -1,6 +1,6 @@
 Im Quellcode-Ordner mit Go 1.25 oder neuer (aktuelle Patchversion empfohlen):
   go test -mod=vendor ./...
-  GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -mod=vendor -buildvcs=false -trimpath -ldflags="-s -w -H windowsgui" -o Home-Assistant-Leiste.exe .
+  GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -mod=vendor -buildvcs=false -trimpath -ldflags="-s -w -H windowsgui" -o Home-Assistant-Quick-Bar.exe .
 Unter Windows (x64) reichen dieselben go-Aufrufe ohne die GOOS-/GOARCH-Angaben.
 Die Tests prüfen REST, Live-WebSocket, Redirect-Sperren und Eingaben gegen
 einen simulierten Server. Die Win32-Oberfläche selbst braucht Windows.

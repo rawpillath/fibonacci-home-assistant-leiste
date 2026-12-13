@@ -154,7 +154,7 @@ type result struct {
 }
 
 var W, Inst, Addr, Token uintptr
-var brandIcon uintptr
+var brandIcon, appBigIcon, appSmallIcon uintptr
 var width, height int
 var active API
 var entities []Entity
@@ -410,7 +410,7 @@ func drawPanel(dc uintptr) {
 		markTitle(dc, "IP und Token einrichten")
 		paragraph(dc, rct(16, 60, width-32, 67), "1. Öffne Home Assistant im Browser. Falls .local nicht funktioniert, nutze die IP aus deinem Router oder die Adresse, die du sonst verwendest.", fg)
 		paragraph(dc, rct(16, 132, width-32, 65), "2. Klicke unten links auf dein Profil, dann auf Sicherheit. Scrolle zu Langlebige Zugriffstoken.", fg)
-		paragraph(dc, rct(16, 202, width-32, 68), "3. Erstelle einen Token, z. B. „Fibonacci Widget“. Kopiere ihn direkt in dieses Programm. Der Token wird nur einmal angezeigt.", fg)
+		paragraph(dc, rct(16, 202, width-32, 68), "3. Erstelle einen Token, z. B. „Quick Bar“. Kopiere ihn direkt in dieses Programm. Der Token wird nur einmal angezeigt.", fg)
 		paragraph(dc, rct(16, 280, width-32, 48), "Token wie ein Passwort behandeln und nicht teilen.", amber)
 		paragraph(dc, rct(16, 333, width-32, 69), "Rollos: Kachel nach links oder rechts ziehen. Leer ist offen, voll ist zu. Loslassen zum Fahren.", fg)
 
@@ -498,7 +498,7 @@ func draw(dc uintptr) {
 			round(dc, rct(17, 16, 42, 38), accent, 12)
 			label(dc, rct(17, 16, 42, 38), "F", fBold, bg, true)
 		}
-		label(dc, rct(69, 13, 190, 32), "Fibonacci · Home Assistant", fBold, fg, false)
+		label(dc, rct(69, 13, 190, 32), "Home Assistant Quick Bar", fBold, fg, false)
 		if accountSetup {
 			rowBtn(dc, width-177, 14, 79, 30, "Sprache", 13, muted, fg)
 			rowBtn(dc, width-93, 14, 79, 30, "Zurück", 18, muted, fg)
@@ -801,10 +801,19 @@ func changeView(s bool) {
 func readPin() bool {
 	return call(U, "GetWindowLongPtrW", W, num(-20))&0x00000008 != 0
 }
+func setWindowIcons() {
+	if appBigIcon != 0 {
+		call(U, "SendMessageW", W, 0x0080, 1, appBigIcon)
+	}
+	if appSmallIcon != 0 {
+		call(U, "SendMessageW", W, 0x0080, 0, appSmallIcon)
+	}
+}
 func setPin(want bool) bool {
 	order, flags := pinRequest(want)
 	ok := call(U, "SetWindowPos", W, order, 0, 0, 0, 0, flags) != 0
 	pinActual = readPin()
+	setWindowIcons()
 	if !ok || pinActual != want {
 		pinNotice = "Windows konnte die Fixierung nicht ändern."
 		return false
@@ -1549,9 +1558,9 @@ func main() {
 	class := wide("HomeAssistantLeisteNative")
 	// Numeric ID 1 is the RT_GROUP_ICON generated from the Fibonacci SVG/ICO.
 	brandIcon = call(U, "LoadImageW", Inst, 1, 1, num(sc(48)), num(sc(48)), 0x8000)
-	largeIcon := call(U, "LoadIconW", Inst, 1)
-	smallIcon := call(U, "LoadImageW", Inst, 1, 1, num(sc(16)), num(sc(16)), 0x8000)
-	c := wc{Proc: syscall.NewCallback(wnd), Instance: Inst, Cursor: call(U, "LoadCursorW", 0, 32512), Name: class, Icon: largeIcon, Small: smallIcon}
+	appBigIcon = call(U, "LoadIconW", Inst, 1)
+	appSmallIcon = call(U, "LoadImageW", Inst, 1, 1, num(sc(16)), num(sc(16)), 0x8000)
+	c := wc{Proc: syscall.NewCallback(wnd), Instance: Inst, Cursor: call(U, "LoadCursorW", 0, 32512), Name: class, Icon: appBigIcon, Small: appSmallIcon}
 	c.Size = uint32(unsafe.Sizeof(c))
 	if call(U, "RegisterClassExW", ptr(&c)) == 0 {
 		return
@@ -1575,10 +1584,11 @@ func main() {
 	if setup {
 		width, height = 448, 451
 	}
-	W = call(U, "CreateWindowExW", 0x000c0000, ptr(class), wp("Fibonacci · Home Assistant"), 0x82000000, num(x), num(y), num(sc(width)), num(sc(height)), 0, 0, Inst, 0)
+	W = call(U, "CreateWindowExW", 0x000c0000, ptr(class), wp("Home Assistant Quick Bar"), 0x82000000, num(x), num(y), num(sc(width)), num(sc(height)), 0, 0, Inst, 0)
 	if W == 0 {
 		return
 	}
+	setWindowIcons()
 	changeView(setup)
 	if !hasLanguage(prefs.Lang) {
 		showOverlay("welcome")
@@ -1599,6 +1609,10 @@ func main() {
 		}
 		if m.Message == 0x100 {
 			if m.W == 27 {
+				if coverDrag.id != "" {
+					finishCoverDrag(0, 0, true)
+					continue
+				}
 				if drag.source != "" {
 					finishDrag(drag.x, drag.y, true)
 					continue
