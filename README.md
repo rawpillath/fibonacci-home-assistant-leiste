@@ -14,6 +14,13 @@ A portable desktop strip for **Windows 10/11 x64** to control your Home Assistan
 - Drag a cover tile left or right, then release to move it. Empty is fully open; filled is fully closed. Intermediate positions require position support in Home Assistant. Open/close-only covers use a click.
 - Choose your language at first launch: English, German, Turkish, Arabic or Russian.
 
+### Is this the right Windows widget for you?
+
+- **What it does:** Home Assistant Quick Bar is a free, MIT-licensed desktop widget and always-on-top control bar for Windows 10/11 x64. Keep selected lights, switches, and blinds within reach while working in other apps.
+- **What you need:** An existing, reachable Home Assistant instance and a long-lived access token. The included demo works without either.
+- **What it does not do:** It is not a full Home Assistant dashboard, a HACS add-on, or a Windows sensor companion. It does not show cameras, run automations itself, or offer macOS/Linux builds. Partial blind positions require hardware support exposed by Home Assistant.
+- **Download:** [Latest Windows x64 download and source code](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest).
+
 ### Get started
 
 1. Download the **Windows ZIP** from [Releases](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest), extract it and open `Home-Assistant-Quick-Bar.exe`. The executable is unsigned.
@@ -33,6 +40,13 @@ Eine portable Desktop-Leiste für **Windows 10/11 x64**, mit der du Lampen, Scha
 - Lampen und Schalter per Klick bedienen. Grün heißt an. Zustände aktualisieren sich bei unterstützter Verbindung live.
 - Rollo-Kachel nach links oder rechts ziehen und loslassen. Leer heißt ganz offen, voll heißt ganz zu. Zwischenpositionen setzen Positionsunterstützung in Home Assistant voraus. Reine Auf/Zu-Geräte werden per Klick bedient.
 - Beim ersten Start Englisch, Deutsch, Türkisch, Arabisch oder Russisch auswählen.
+
+### Passt dieses Windows-Widget zu deinem Setup?
+
+- **Dafür ist es da:** Eine kostenlose, portable Windows-Desktop-Leiste unter MIT-Lizenz, die auf Wunsch über anderen Fenstern bleibt. Lampen, Schalter und Rollos bleiben griffbereit.
+- **Voraussetzungen:** Erreichbares Home Assistant und ein langlebiges Zugriffstoken. Die Demo läuft ohne Verbindung und ohne Token.
+- **Grenzen:** Kein vollständiges Dashboard, kein HACS-Add-on und keine Windows-Sensoren für Home Assistant. Unterstützt Windows 10/11 x64; Zwischenpositionen für Rollos hängen vom Gerät ab.
+- **Download:** [Aktuelle Windows-Version und Quellcode](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest).
 
 ### So startest du
 
