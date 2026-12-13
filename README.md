@@ -1,59 +1,50 @@
 # Fibonacci Home Assistant Leiste
 
-Eine portable Windows-Leiste für Home Assistant. Sie zeigt ausgewählte Lampen
-und Schalter als kompakte Farbtasten. Kein Browser, kein Installer.
+## English
 
-## Funktionen
+A portable desktop strip for **Windows 10/11 x64** to control your Home Assistant lights and switches. No browser or installer required.
 
-- Verschiebbare Leiste mit einstellbarer Breite. Vertikal ist Standard; horizontal ist optional.
-- An- und Ausschalten mit einem Klick. Grün = an, Dunkelviolett = aus.
-- Geräte ein- und ausblenden, per Maus sortieren und sichtbare Geräte gesammelt nach oben schieben.
-- Fenster auf Wunsch im Vordergrund lassen; Transparenz ohne Menüsprung umschalten.
-- Live-Status über Home-Assistant-WebSocket, mit REST-Abfrage etwa alle vier
-  Sekunden als Rückfall.
-- Lokaler Demo-Modus, Token-Hilfe und Oberfläche in Deutsch, Englisch, Türkisch,
-  Arabisch und Russisch.
+- A movable, translucent window. Vertical by default; horizontal and adjustable width are optional.
+- Pick the devices you want to show. Drag them to reorder, or move all visible devices to the top.
+- Toggle devices with a click. Green means on. Updates are live when the connection supports it.
+- Choose your language at first launch: English, German, Turkish, Arabic or Russian.
 
-## Start
+### Get started
 
-1. Die Windows-ZIP unter **Releases** herunterladen und entpacken.
-2. **Home-Assistant-Leiste.exe** öffnen. Windows 10/11 x64 erforderlich.
-3. Beim ersten Start die Sprache auswählen. Danach Demo ausprobieren oder die eigene Home-Assistant-Adresse eingeben.
-   Falls `homeassistant.local` nicht funktioniert, die lokale IP verwenden.
-   Ein Token lässt sich in Home Assistant unter **Profil → Sicherheit →
-   Langlebige Zugriffstoken** erstellen.
-4. Über **Menü ≡ → Sichtbare Geräte** auswählen, was auf der Leiste steht.
-   Ziehe Geräte an die gewünschte Position. „Eingeblendete nach oben“ sortiert sichtbare Geräte gesammelt nach oben.
+1. Download the **Windows ZIP** from [Releases](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest), extract it and open `Home-Assistant-Leiste.exe`. The executable is unsigned.
+2. Try **Demo** or enter your Home Assistant address. If `homeassistant.local` doesn’t work, use the local IP address.
+3. In Home Assistant, go to **Profile → Security → Long-lived access tokens**. Create a token and paste it into the app. It stays encrypted on your Windows account. Don’t share it.
 
-Ein vorhandener Login der Vorversion bleibt im gleichen Windows-Konto nutzbar.
-Die EXE ist nicht digital signiert. Verteile keine Datei mit deinen Einstellungen
-und teile den Token nicht.
+There’s no telemetry. The app connects only to the Home Assistant address you enter. External addresses require HTTPS.
 
-## Datenschutz
+---
 
-Keine Telemetrie. REST und WebSocket verbinden sich nur mit der vom Nutzer
-eingegebenen Home-Assistant-Instanz. Weiterleitungen werden nicht verfolgt.
-Der Zugriffstoken wird lokal für das Windows-Konto mit DPAPI verschlüsselt.
-Die Konfiguration ist nicht Teil dieses Repositories oder der Release-Datei.
-HTTP ist für vertrauenswürdige lokale Netze gedacht; externe Adressen brauchen HTTPS.
+## Deutsch
 
-## Bauen und testen
+Eine portable Desktop-Leiste für **Windows 10/11 x64**, mit der du Lampen und Schalter in Home Assistant bedienst. Kein Browser und keine Installation nötig.
 
-Go 1.25+ (aktuelle Patchversion empfohlen). Der Quellcode liegt hier im Repository.
-Das Quellcode-ZIP unter Releases enthält zusätzlich die WebSocket-Abhängigkeit
-für einen Build ohne Modul-Download.
+- Verschiebbares, transparentes Fenster. Vertikal ist Standard; horizontal und eine andere Breite sind wählbar.
+- Geräte auswählen und per Ziehen sortieren oder alle eingeblendeten Geräte nach oben verschieben.
+- Per Klick schalten. Grün heißt an. Zustände aktualisieren sich bei unterstützter Verbindung live.
+- Beim ersten Start Englisch, Deutsch, Türkisch, Arabisch oder Russisch auswählen.
+
+### So startest du
+
+1. Die **Windows-ZIP** unter [Releases](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest) herunterladen, entpacken und `Home-Assistant-Leiste.exe` öffnen. Die EXE ist nicht digital signiert.
+2. **Demo** ausprobieren oder deine Home-Assistant-Adresse eintragen. Falls `homeassistant.local` nicht funktioniert, die lokale IP verwenden.
+3. In Home Assistant unter **Profil → Sicherheit → Langlebige Zugriffstoken** einen Token erstellen und in der App einfügen. Er bleibt verschlüsselt in deinem Windows-Konto. Gib ihn nicht weiter.
+
+Keine Telemetrie. Die App verbindet sich nur mit deiner eingegebenen Home-Assistant-Adresse. Für externe Adressen ist HTTPS nötig.
+
+---
+
+### Build / Bauen
+
+Go 1.25 or newer / Go 1.25 oder neuer. The separate source ZIP in Releases includes dependencies for offline builds / Das separate Quellcode-ZIP unter Releases enthält die Abhängigkeit für Offline-Builds.
 
 ```sh
 go test -mod=mod ./...
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -mod=mod -buildvcs=false -trimpath -ldflags="-s -w -H windowsgui" -o Home-Assistant-Leiste.exe .
 ```
 
-Unter Windows die Variablen entsprechend setzen oder auf Windows x64 ohne
-GOOS/GOARCH bauen. Die automatisierten Tests verwenden eine simulierte API.
-Geräte anderer Home-Assistant-Typen als `light.*` und `switch.*` werden nicht angezeigt.
-
-## Lizenz
-
-Copyright © 2026 Fibonacci. Frei nutzbar, änderbar und weitergebbar unter der
-[MIT-Lizenz](LICENSE). Hinweise zu Drittcode liegen ebenfalls bei. Nicht mit
-Home Assistant oder der Open Home Foundation verbunden.
+**License / Lizenz:** [MIT](LICENSE), © 2026 Fibonacci. Not affiliated with Home Assistant / Nicht mit Home Assistant verbunden.
