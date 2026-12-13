@@ -1,5 +1,19 @@
 # Changelog / Änderungen
 
+## 1.5.4
+
+- Device sorting has its own clearly named menu entry, Up/Down buttons and a translucent drag preview.
+- Added a persistent color palette for device tiles, shutter fill, text, menus, background, and accents. Restore defaults at any time.
+
+## 1.5.3 (Test)
+
+- Separate up and down buttons for full shutter travel. Press the same button again to stop when supported. The original drag control and confirmed light-status synchronization are preserved.
+
+## 1.5.2 (Test)
+
+- EN: A slow command response no longer prevents a confirmed bulb state from reaching the tile. The Windows bar combines live Home Assistant updates with a short, read-only follow-up after a click and automatic background reconciliation.
+- DE: Tastenfarbe folgt dem von Home Assistant gemeldeten Zustand. Die App liest nach dem Klick direkt nach und gleicht sich auch im Hintergrund ab. Schaltbefehle werden nicht wiederholt.
+
 ## 1.5.1
 
 - Lights and switches only activate after pressing and releasing on the same tile. Moving away, scrolling, losing focus or changing the tile cancels the click.

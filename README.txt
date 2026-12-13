@@ -19,11 +19,10 @@ Windows 10/11, x64 • portable • kein Installer, kein Browser
    auf der Kachel: links/leer = ganz offen, rechts/voll = ganz zu. Erst
    beim Loslassen fährt das Rollo. Geräte ohne Positionsfunktion bieten
    per Klick nur Öffnen oder Schließen, soweit unterstützt.
-5. Menü ≡ → Sichtbare Geräte: gewünschte Kacheln auswählen. Das Menü
-   bietet außerdem Login-Status, Sprache, Hilfe, Aktualisieren, Fixierung
-   und Transparenz. In der Geräteauswahl ein Gerät mit der Maus festhalten
-   und verschieben. „Eingeblendete nach oben“ sortiert sichtbare Geräte nach
-   oben. Einstellungen werden auf dem PC gespeichert.
+5. Menü → Geräte sortieren und auswählen: mit ↑ / ↓ oder Ziehen sortieren.
+   Beim Ziehen folgt eine halbtransparente Kopie der Zeile dem Mauszeiger.
+   „Eingeblendete nach oben“ verschiebt sichtbare Geräte gesammelt nach oben.
+   Unter „Farben anpassen“ stellst du die Farben separat ein.
 6. Menü → Layout und Breite: Vertikal bleibt Standard. Horizontal,
    Schmaler und Breiter werden je Ausrichtung gespeichert.
 7. „Oben fixieren“ hält die Leiste über normalen Fenstern. Verschieben
@@ -58,3 +57,8 @@ Keine offizielle App des Home-Assistant-Projekts.
 Klickschutz: Auf derselben Kachel drücken und loslassen. Außerhalb wird
 kein Schaltbefehl gesendet. Auch Rollo-Ziehen außerhalb der Kachel beenden
 sendet keinen Befehl. Mit --demo startet die App ohne gespeicherten Login.
+
+Version 1.5.4: Der von Home Assistant gemeldete Zustand aktualisiert die
+Kachelfarbe automatisch. Rollopfeile fahren bis zur Endlage; derselbe Knopf
+stoppt während der Fahrt, sofern unterstützt. Der Schieberegler bleibt.
+Die EXE ist nicht digital signiert. Windows-Sicherheitswarnungen nicht umgehen.

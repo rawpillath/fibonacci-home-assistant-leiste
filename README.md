@@ -9,9 +9,10 @@
 A portable desktop strip for **Windows 10/11 x64** to control your Home Assistant lights, switches, and window covers. No browser or installer required.
 
 - A movable, translucent window. Vertical by default; horizontal and adjustable width are optional.
-- Pick the devices you want to show. Drag them to reorder, or move all visible devices to the top.
-- Click to toggle lights and switches. Green means on. Updates are live when the connection supports it.
-- Drag a cover tile left or right, then release to move it. Empty is fully open; filled is fully closed. Intermediate positions require position support in Home Assistant. Open/close-only covers use a click.
+- Open **Choose & sort devices** to reorder with arrows or drag a translucent row preview. Move all visible devices to the top in one click.
+- Click to toggle lights and switches. Green is on by default. The color follows the state reported by Home Assistant, with a read-only check after switching and automatic background updates.
+- Drag a cover tile left or right, then release to move it. Empty is fully open; filled is fully closed. Intermediate positions require position support in Home Assistant. Use ↑ or ↓ for full travel and press the same button to stop if supported.
+- **Customize colors** for on/off tiles, shutters, background, menus, text and accents. Reset colors without resetting your layout.
 - Choose your language at first launch: English, German, Turkish, Arabic or Russian.
 
 ### Is this the right Windows widget for you?
@@ -23,7 +24,7 @@ A portable desktop strip for **Windows 10/11 x64** to control your Home Assistan
 
 ### Get started
 
-1. Download the **Windows ZIP** from [Releases](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest), extract it and open `Home-Assistant-Quick-Bar.exe`. The executable is unsigned.
+1. Download the **Windows ZIP** from [Releases](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest), extract it and open `Home-Assistant-Quick-Bar.exe`. The executable is unsigned. Windows may show a SmartScreen warning; do not bypass it.
 2. Try **Demo** or enter your Home Assistant address. If `homeassistant.local` doesn’t work, use the local IP address.
 3. In Home Assistant, go to **Profile → Security → Long-lived access tokens**. Create a token and paste it into the app. It stays encrypted on your Windows account. Don’t share it.
 
@@ -36,9 +37,10 @@ There’s no telemetry. The app connects only to the Home Assistant address you 
 Eine portable Desktop-Leiste für **Windows 10/11 x64**, mit der du Lampen, Schalter und Rollos in Home Assistant bedienst. Kein Browser und keine Installation nötig.
 
 - Verschiebbares, transparentes Fenster. Vertikal ist Standard; horizontal und eine andere Breite sind wählbar.
-- Geräte auswählen und per Ziehen sortieren oder alle eingeblendeten Geräte nach oben verschieben.
-- Lampen und Schalter per Klick bedienen. Grün heißt an. Zustände aktualisieren sich bei unterstützter Verbindung live.
-- Rollo-Kachel nach links oder rechts ziehen und loslassen. Leer heißt ganz offen, voll heißt ganz zu. Zwischenpositionen setzen Positionsunterstützung in Home Assistant voraus. Reine Auf/Zu-Geräte werden per Klick bedient.
+- **Geräte sortieren und auswählen**: mit ↑ / ↓ sortieren oder Zeilen mit halbtransparenter Vorschau ziehen. Alle eingeblendeten Geräte lassen sich gesammelt nach oben verschieben.
+- Lampen und Schalter per Klick bedienen. Grün heißt standardmäßig an. Die Farbe folgt dem gemeldeten Zustand; die App fragt nach dem Schalten nach und gleicht sich automatisch ab.
+- Rollo-Kachel nach links oder rechts ziehen und loslassen. Leer heißt ganz offen, voll heißt ganz zu. Zwischenpositionen setzen Positionsunterstützung in Home Assistant voraus. Mit ↑ / ↓ ganz öffnen oder schließen. Dieselbe Taste stoppt die Fahrt, sofern das Gerät Stopp unterstützt.
+- Unter **Farben anpassen** lassen sich An/Aus-Kacheln, Rollo-Füllung, Hintergrund, Menüs, Text und Akzente einstellen. **Standardfarben** ändert das Layout nicht.
 - Beim ersten Start Englisch, Deutsch, Türkisch, Arabisch oder Russisch auswählen.
 
 ### Passt dieses Windows-Widget zu deinem Setup?
@@ -50,7 +52,7 @@ Eine portable Desktop-Leiste für **Windows 10/11 x64**, mit der du Lampen, Scha
 
 ### So startest du
 
-1. Die **Windows-ZIP** unter [Releases](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest) herunterladen, entpacken und `Home-Assistant-Quick-Bar.exe` öffnen. Die EXE ist nicht digital signiert.
+1. Die **Windows-ZIP** unter [Releases](https://github.com/rawpillath/fibonacci-home-assistant-leiste/releases/latest) herunterladen, entpacken und `Home-Assistant-Quick-Bar.exe` öffnen. Die EXE ist nicht digital signiert. Windows kann eine SmartScreen-Warnung anzeigen; bitte nicht umgehen.
 2. **Demo** ausprobieren oder deine Home-Assistant-Adresse eintragen. Falls `homeassistant.local` nicht funktioniert, die lokale IP verwenden.
 3. In Home Assistant unter **Profil → Sicherheit → Langlebige Zugriffstoken** einen Token erstellen und in der App einfügen. Er bleibt verschlüsselt in deinem Windows-Konto. Gib ihn nicht weiter.
 

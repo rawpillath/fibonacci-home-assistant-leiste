@@ -129,3 +129,36 @@ func TestCoverActionsAndFiltering(t *testing.T) {
 		t.Fatalf("set-only end point %s %v", path, err)
 	}
 }
+
+func TestCoverArrowReclickAndStop(t *testing.T) {
+	e := testCover(t, `{"entity_id":"cover.example","state":"open","attributes":{"current_position":42,"supported_features":15,"device_class":"shutter"}}`)
+	for _, c := range []struct {
+		state                string
+		target, recent, want int
+		allowed              bool
+	}{
+		{"open", 100, -1, 100, true}, {"open", 0, -1, 0, true},
+		{"opening", 100, -1, coverStop, true}, {"closing", 0, -1, coverStop, true},
+		{"open", 100, 100, coverStop, true}, {"open", 0, 0, coverStop, true},
+		{"opening", 0, 100, 0, true}, {"closing", 100, 0, 100, true},
+		{"closed", 0, -1, 0, false}, {"unavailable", 0, -1, 0, false},
+	} {
+		e.State = c.state
+		got, ok := coverArrowAction(e, c.target, c.recent)
+		if got != c.want || ok != c.allowed {
+			t.Errorf("%+v => %d,%v", c, got, ok)
+		}
+	}
+	e.State = "closing"
+	path, b, err := coverService(e, coverStop)
+	if err != nil || path != "/api/services/cover/stop_cover" || string(b) != `{"entity_id":"cover.example"}` {
+		t.Fatalf("Stop must target exactly the requested cover: %v %s %s", err, path, b)
+	}
+	e.Attributes.Features &^= coverCanStop
+	if _, ok := coverArrowAction(e, 0, -1); ok {
+		t.Fatal("must not offer Stop on unsupported covers")
+	}
+	if _, _, err := coverService(e, coverStop); err == nil {
+		t.Fatal("unsupported Stop must not send a command")
+	}
+}

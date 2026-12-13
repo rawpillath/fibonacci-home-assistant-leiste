@@ -161,7 +161,7 @@ func liveEntity(es []Entity, up liveUpdate) []Entity {
 			if up.Entity == nil {
 				return append(es[:i], es[i+1:]...)
 			}
-			if up.Entity.LastUpdated != "" && e.LastUpdated != "" && up.Entity.LastUpdated < e.LastUpdated {
+			if olderState(*up.Entity, e) {
 				return es
 			}
 			es[i] = *up.Entity

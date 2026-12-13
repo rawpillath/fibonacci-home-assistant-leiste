@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -72,7 +73,10 @@ func baseURL(input string) (string, error) {
 	return u.String(), nil
 }
 func (a API) req(method, path string, data []byte) ([]byte, error) {
-	rq, e := http.NewRequest(method, a.Base+path, bytes.NewReader(data))
+	return a.reqContext(context.Background(), method, path, data)
+}
+func (a API) reqContext(ctx context.Context, method, path string, data []byte) ([]byte, error) {
+	rq, e := http.NewRequestWithContext(ctx, method, a.Base+path, bytes.NewReader(data))
 	if e != nil {
 		return nil, errors.New("Ungültige Adresse.")
 	}
@@ -143,6 +147,9 @@ func (a API) change(ent Entity) error {
 	return err
 }
 func (a API) changeState(ent Entity) (*Entity, error) {
+	return a.changeStateContext(context.Background(), ent)
+}
+func (a API) changeStateContext(ctx context.Context, ent Entity) (*Entity, error) {
 	d := domain(ent.ID)
 	if (d != "switch" && d != "light") || (ent.State != "on" && ent.State != "off") {
 		return nil, errors.New("Dieser Schalter ist gerade nicht verfügbar.")
@@ -152,7 +159,7 @@ func (a API) changeState(ent Entity) (*Entity, error) {
 		op = "turn_off"
 	}
 	b, _ := json.Marshal(map[string]string{"entity_id": ent.ID})
-	raw, e := a.req("POST", "/api/services/"+d+"/"+op, b)
+	raw, e := a.reqContext(ctx, "POST", "/api/services/"+d+"/"+op, b)
 	if e != nil {
 		return nil, e
 	}

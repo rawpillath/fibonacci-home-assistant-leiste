@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -95,6 +96,7 @@ type config struct {
 	VerticalWidth, HorizontalWidth int
 	X, Y                           int
 	Position, Pinned, Opaque       bool
+	Colors                         map[string]uint32 `json:",omitempty"`
 }
 
 var prefs = config{Pinned: true}
@@ -172,7 +174,7 @@ var accountSetup bool
 var boxEntities = map[int]string{}
 var switchTiles = map[int]switchTile{}
 var switchDown switchPress
-var pendingID string
+var pendingID, pendingDesired string
 var coverMsg string
 var status string
 var res = make(chan result, 2)
@@ -249,12 +251,40 @@ type coverDragState struct {
 
 var coverDrag coverDragState
 
+type arrowTarget struct {
+	id     string
+	target int
+	bounds rect
+}
+type arrowPress struct {
+	target arrowTarget
+	start  point
+}
+type coverMotion struct {
+	target    int
+	ends      time.Time
+	sawMoving bool
+	stopping  bool
+}
+
+var coverArrows = map[int]arrowTarget{}
+
+type reorderTap struct {
+	id        string
+	direction int
+}
+
+var reorderButtons = map[int]reorderTap{}
+var heldArrow arrowPress
+var motion = map[string]coverMotion{}
+var queuedCoverStop string
+
 func drawCover(dc uintptr, tile rect, e Entity, id int) {
 	opened, known := coverPosition(e)
 	if coverDrag.id == e.ID && coverDrag.moved && coverDrag.position {
 		opened, known = coverDrag.opened, true
 	}
-	base, ink := rgb(69, 60, 85), fg
+	base, ink := swatch(1), tileInk(1, fg)
 	if !coverAvailable(e) {
 		base, ink = panel, ash
 	}
@@ -267,21 +297,28 @@ func drawCover(dc uintptr, tile rect, e Entity, id int) {
 			if saved := call(G, "SaveDC", dc); saved != 0 {
 				right := int(tile.L) + (int(tile.R-tile.L)*closed)/100
 				call(G, "IntersectClipRect", dc, num(int(tile.L)), num(int(tile.T)), num(right), num(int(tile.B)))
-				round(dc, tile, rgb(41, 110, 93), 12)
+				round(dc, tile, swatch(2), 12)
 				call(G, "RestoreDC", dc, saved)
 			}
 		}
 	}
-	if pendingID == e.ID || (coverDrag.id != e.ID && (e.State == "opening" || e.State == "closing")) {
+	if !known && (pendingID == e.ID || coverDirection(e) >= 0) {
 		value = "…"
 	}
 	a, b := tile, tile
-	a.L += int32(sc(8))
-	a.R -= int32(sc(47))
-	b.L = a.R
-	b.R -= int32(sc(5))
-	label(dc, a, e.Name(), fBold, ink, false)
-	label(dc, b, value, fSmall, ink, true)
+	if int(tile.R-tile.L) < sc(90) {
+		a.B = a.T + int32(sc(14))
+		b.T = a.B
+		label(dc, a, e.Name(), fSmall, ink, true)
+		label(dc, b, value, fSmall, ink, true)
+	} else {
+		a.L += int32(sc(8))
+		a.R -= int32(sc(47))
+		b.L = a.R
+		b.R -= int32(sc(5))
+		label(dc, a, e.Name(), fBold, ink, false)
+		label(dc, b, value, fSmall, ink, true)
+	}
 	if id != 0 {
 		boxes = append(boxes, hit{tile, id})
 	}
@@ -319,7 +356,7 @@ func bgGlass(dc uintptr) {
 	for i := 0; i < 12; i++ {
 		y := i * height / 12
 		end := (i + 1) * height / 12
-		solid(dc, rct(0, y, width, end-y+1), rgb(uint32(32-i), uint32(26-i), uint32(44-i)))
+		solid(dc, rct(0, y, width, end-y+1), uintptr(darkenRef(uint32(swatch(4)), i)))
 	}
 }
 func translated(s string) string { return tr(effectiveLanguage(prefs.Lang), s) }
@@ -348,7 +385,7 @@ func drawPanel(dc uintptr) {
 	switch overlay {
 	case "menu":
 		markTitle(dc, "Menü")
-		rowBtn(dc, 14, 54, width-28, 34, "Sichtbare Geräte", 12, panel, fg)
+		rowBtn(dc, 14, 54, width-28, 34, "Geräte sortieren und auswählen", 12, panel, fg)
 		rowBtn(dc, 14, 94, width-28, 34, "Login", 3, panel, fg)
 		rowBtn(dc, 14, 134, width-28, 34, "Sprache", 13, panel, fg)
 		rowBtn(dc, 14, 174, width-28, 34, "Hilfe", 14, panel, fg)
@@ -368,9 +405,19 @@ func drawPanel(dc uintptr) {
 		rowBtn(dc, 20+span, 254, span, 34, "Deckend", 19, denseBg, denseInk)
 		rowBtn(dc, 14, 294, width-28, 34, "Aktualisieren", 5, muted, fg)
 		rowBtn(dc, 14, 334, width-28, 34, "Layout und Breite", 21, panel, fg)
+		rowBtn(dc, 14, 374, width-28, 34, "Farben anpassen", 27, panel, fg)
 		if pinNotice != "" {
-			paragraph(dc, rct(14, 375, width-28, 37), pinNotice, amber)
+			paragraph(dc, rct(14, 415, width-28, 37), pinNotice, amber)
 		}
+	case "colors":
+		markTitle(dc, "Farben anpassen")
+		for i, o := range options {
+			w := (width - 36) / 2
+			x, y := 14+(i%2)*(w+8), 55+(i/2)*41
+			c := swatch(i)
+			rowBtn(dc, x, y, w, 34, o.label, 400+i, c, uintptr(readableInk(uint32(c))))
+		}
+		rowBtn(dc, 14, 309, width-28, 34, "Standardfarben", 28, panel, fg)
 	case "layout":
 		markTitle(dc, "Layout und Breite")
 		txt(dc, rct(14, 49, width-28, 24), "Ausrichtung", fBold, fg, false)
@@ -438,8 +485,8 @@ func drawPanel(dc uintptr) {
 			button(dc, 14, y+i*42, width-28, 34, l.name, 30+i, col, ink)
 		}
 	case "devices":
-		markTitle(dc, "Sichtbare Geräte")
-		paragraph(dc, rct(14, 49, width-28, 32), "Geräte festhalten und ziehen. Ein Tipp blendet ein oder aus.", ash)
+		markTitle(dc, "Geräte sortieren")
+		paragraph(dc, rct(14, 49, width-28, 32), "Mit ↑ und ↓ oder Ziehen sortieren. Name: ein- oder ausblenden.", ash)
 		rowBtn(dc, 14, 80, width-28, 29, "Eingeblendete nach oben", 20, accent, bg)
 		es := orderedEntities(entities, prefs.Order)
 		n := chooserSize()
@@ -471,12 +518,29 @@ func drawPanel(dc uintptr) {
 				col = mint
 			}
 			label(dc, rct(20, y, 28, 32), check, fBold, col, true)
-			label(dc, rct(54, y, width-100, 32), e.Name(), fBody, fg, false)
-			label(dc, rct(width-43, y, 26, 32), "⠿", fBold, ash, true)
+			label(dc, rct(54, y, width-158, 32), e.Name(), fBody, fg, false)
+			label(dc, rct(width-100, y, 23, 32), "⠿", fBold, ash, true)
 			selectID := 100000 + j
-			boxes = append(boxes, hit{tile, selectID})
+			boxes = append(boxes, hit{rct(14, y, width-91, 32), selectID})
+			for k, dir := range []int{-1, 1} {
+				id := 0
+				if j+dir >= 0 && j+dir < len(es) {
+					id = 300000 + 2*i + k
+					reorderButtons[id] = reorderTap{e.ID, dir}
+				}
+				arrow := "↑"
+				if dir == 1 {
+					arrow = "↓"
+				}
+				ink := fg
+				if id == 0 {
+					ink = ash
+				}
+				rowBtn(dc, width-74+k*30, y+1, 28, 30, arrow, id, muted, ink)
+			}
 			boxEntities[selectID] = e.ID
 		}
+		drawDragGhost(dc, es)
 		up, down := 0, 0
 		if chooserPage > 0 {
 			up = 6
@@ -495,6 +559,8 @@ func draw(dc uintptr) {
 	boxes = nil
 	clear(boxEntities)
 	clear(switchTiles)
+	clear(coverArrows)
+	clear(reorderButtons)
 	bgGlass(dc)
 	if overlay != "" {
 		drawPanel(dc)
@@ -574,10 +640,10 @@ func draw(dc uintptr) {
 		for j := 0; j < n && page+j < len(es); j++ {
 			e := es[page+j]
 			y := 46 + j*rowStep
-			col, ink, id := rgb(69, 60, 85), fg, 0
+			col, ink, id := swatch(1), tileInk(1, fg), 0
 			if e.State == "on" {
-				col = rgb(139, 229, 199)
-				ink = rgb(20, 46, 43)
+				col = swatch(0)
+				ink = tileInk(0, rgb(20, 46, 43))
 			}
 			if e.State != "off" && e.State != "on" {
 				col, ink = panel, ash
@@ -586,7 +652,7 @@ func draw(dc uintptr) {
 				id = 1000 + page + j
 			}
 			name := e.Name()
-			if pendingID == e.ID {
+			if pendingID == e.ID && (pendingDesired == "" || pendingDesired != e.State) {
 				name += " …"
 			}
 			x, w := 9, width-18
@@ -601,7 +667,36 @@ func draw(dc uintptr) {
 				if (online || demo) && pendingID == "" && coverAvailable(e) && (binary || e.Attributes.Features&coverCanPosition != 0) {
 					id = 1000 + page + j
 				}
-				drawCover(dc, rct(x, y, w, 29), e, id)
+				aw := min(26, max(18, w/5))
+				drawCover(dc, rct(x+aw+3, y, w-2*(aw+3), 29), e, id)
+				for k, target := range []int{100, 0} {
+					ax := x
+					if k == 1 {
+						ax = x + w - aw
+					}
+					glyph := "↑"
+					if k == 1 {
+						glyph = "↓"
+					}
+					off := swatch(1)
+					ink := tileInk(1, fg)
+					btn := 0
+					action, ok := coverArrowAction(e, target, motionTarget(e.ID))
+					if (online || demo) && ok && (pendingID == "" || pendingID == e.ID && action == coverStop && queuedCoverStop == "") {
+						btn = 200000 + 2*(page+j) + k
+						coverArrows[btn] = arrowTarget{e.ID, target, rct(ax, y, aw, 29)}
+					} else {
+						off, ink = panel, ash
+					}
+					if action == coverStop && ok {
+						glyph = "■"
+						if btn != 0 {
+							off = swatch(2)
+							ink = tileInk(2, fg)
+						}
+					}
+					rowBtn(dc, ax, y, aw, 29, glyph, btn, off, ink)
+				}
 			} else {
 				button(dc, x, y, w, 29, name, id, col, ink)
 				if id != 0 {
@@ -682,6 +777,7 @@ func resize(w, h int) {
 		finishCoverDrag(0, 0, true)
 	}
 	clear(switchTiles)
+	clear(coverArrows)
 	var old rect
 	call(U, "GetWindowRect", W, ptr(&old))
 	x, y := int(old.L), int(old.T)
@@ -755,12 +851,14 @@ func showOverlay(o string) {
 	overlay = o
 	switch o {
 	case "menu":
-		resize(260, 413)
+		resize(278, 453)
+	case "colors":
+		resize(395, 356)
 	case "layout":
 		resize(295, 278)
 	case "devices":
 		chooserPage = 0
-		resize(329, 146+max(2, min(len(entities), 7))*37)
+		resize(360, 146+max(2, min(len(entities), 7))*37)
 	case "lang":
 		resize(258, 276)
 	case "welcome":
@@ -840,6 +938,7 @@ func setPin(want bool) bool {
 var polling, socketOnline, loginSaved bool
 var generation, revision, pollTicks int
 var cancelLive context.CancelFunc
+var sessionContext context.Context
 
 type wireMessage struct {
 	gen  int
@@ -856,11 +955,14 @@ func startLive(a API) {
 	generation++
 	socketOnline = false
 	polling = false
-	pendingID = ""
+	pendingID, pendingDesired = "", ""
+	clear(motion)
+	queuedCoverStop = ""
 	coverMsg = ""
 	pollTicks = 0
 	var ctx context.Context
 	ctx, cancelLive = context.WithCancel(context.Background())
+	sessionContext = ctx
 	g := generation
 	go follow(ctx, a, func(u liveUpdate) {
 		select {
@@ -871,7 +973,12 @@ func startLive(a API) {
 	})
 }
 func consumeWire() {
-	msg := <-wire
+	var msg wireMessage
+	select {
+	case msg = <-wire:
+	default:
+		return
+	}
 	if msg.gen != generation || demo {
 		return
 	}
@@ -888,6 +995,7 @@ func consumeWire() {
 	}
 	revision++
 	entities = liveEntity(entities, u)
+	reconcileMotions()
 	redrawWidgetSize()
 	invalidate()
 }
@@ -928,29 +1036,104 @@ func change(e Entity) {
 	if pendingID != "" || active.Base == "" {
 		return
 	}
-	pendingID = e.ID
+	pendingID, pendingDesired = e.ID, wantedSwitchState(e)
 	invalidate()
-	a, g := active, generation
+	a, g, ctx := active, generation, sessionContext
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	go func() {
-		state, err := a.changeState(e)
-		publish(result{State: state, Err: err, Mode: "toggle", Gen: g})
+		err := a.toggleAndObserve(ctx, e, func(state *Entity) { publish(result{State: state, Mode: "observed", Gen: g}) })
+		publish(result{Err: err, Mode: "toggle", Gen: g})
 	}()
 }
+func motionTarget(id string) int {
+	if m, ok := motion[id]; ok && time.Now().Before(m.ends) && !m.stopping {
+		return m.target
+	}
+	return -1
+}
+func reconcileMotions() {
+	for id, m := range motion {
+		if time.Now().After(m.ends) {
+			delete(motion, id)
+			continue
+		}
+		for _, e := range entities {
+			if e.ID != id {
+				continue
+			}
+			dir := coverDirection(e)
+			if !m.stopping && (coverAtEnd(e, m.target) || m.sawMoving && dir < 0 || dir >= 0 && dir != m.target) {
+				delete(motion, id)
+			} else if dir == m.target {
+				m.sawMoving = true
+				motion[id] = m
+			}
+			break
+		}
+	}
+}
+func activateCoverArrow(a arrowTarget) {
+	if setup || overlay != "" || !(online || demo) {
+		return
+	}
+	for _, e := range entities {
+		if e.ID != a.id {
+			continue
+		}
+		action, ok := coverArrowAction(e, a.target, motionTarget(e.ID))
+		if !ok {
+			return
+		}
+		if pendingID != "" {
+			if pendingID == e.ID && action == coverStop && queuedCoverStop == "" {
+				if m, ok := motion[e.ID]; ok && !m.stopping {
+					queuedCoverStop = e.ID
+					invalidate()
+				}
+			}
+			return
+		}
+		if action != coverStop {
+			motion[e.ID] = coverMotion{target: action, ends: time.Now().Add(90 * time.Second)}
+		} else {
+			motion[e.ID] = coverMotion{target: a.target, ends: time.Now().Add(10 * time.Second), stopping: true}
+		}
+		sendCover(e, action)
+		return
+	}
+}
 func setCoverPosition(e Entity, opened int) {
+	if pendingID == "" {
+		delete(motion, e.ID)
+	}
+	sendCover(e, opened)
+}
+func sendCover(e Entity, opened int) {
 	if pendingID != "" || !coverAvailable(e) {
 		return
 	}
-	if current, ok := coverPosition(e); ok && opened == current && (e.State == "open" || e.State == "closed") {
+	if _, _, err := coverService(e, opened); err != nil {
+		return
+	}
+	if current, ok := coverPosition(e); opened != coverStop && ok && opened == current && coverDirection(e) < 0 {
 		return
 	}
 	coverMsg = ""
 	if demo {
+		if opened == coverStop {
+			delete(motion, e.ID)
+			invalidate()
+			return
+		}
 		e.Attributes.Position = &opened
 		e.State = "open"
 		if opened == 0 {
 			e.State = "closed"
 		}
 		entities = liveEntity(entities, liveUpdate{ID: e.ID, Entity: &e})
+		reconcileMotions()
 		invalidate()
 		return
 	}
@@ -1019,7 +1202,12 @@ func saveOrWarn() {
 	}
 }
 func consume() {
-	r := <-res
+	var r result
+	select {
+	case r = <-res:
+	default:
+		return
+	}
 	if r.Mode == "login" {
 		busy = false
 		if r.Err != nil {
@@ -1056,13 +1244,38 @@ func consume() {
 	if r.Gen != generation {
 		return
 	}
-	if r.Mode == "toggle" || r.Mode == "cover" {
-		pendingID = ""
+	if r.Mode == "observed" {
+		if r.State != nil {
+			entities = liveEntity(entities, liveUpdate{ID: r.State.ID, Entity: r.State})
+			online = true
+			revision++
+		}
+	} else if r.Mode == "toggle" || r.Mode == "cover" {
+		finishedID := pendingID
+		pendingID, pendingDesired = "", ""
+		if r.Mode == "cover" {
+			if m, ok := motion[finishedID]; r.Err != nil || ok && m.stopping {
+				delete(motion, finishedID)
+			}
+			if queuedCoverStop == finishedID {
+				queuedCoverStop = ""
+				if r.Err == nil {
+					for _, e := range entities {
+						if e.ID == finishedID && coverAvailable(e) && e.Attributes.Features&coverCanStop != 0 {
+							motion[e.ID] = coverMotion{ends: time.Now().Add(10 * time.Second), stopping: true}
+							sendCover(e, coverStop)
+							return
+						}
+					}
+				}
+			}
+		}
 		if r.Err != nil {
 			if r.Mode == "cover" {
 				coverMsg = "Rollo: Fehler"
 			}
 			status = r.Err.Error()
+			poll()
 			invalidate()
 			return
 		}
@@ -1071,7 +1284,7 @@ func consume() {
 			entities = liveEntity(entities, liveUpdate{ID: r.State.ID, Entity: r.State})
 			revision++
 		}
-		if r.Mode == "cover" || r.State == nil || !socketOnline {
+		if r.Mode == "cover" || !socketOnline {
 			poll()
 		}
 	} else if r.Mode == "poll" {
@@ -1090,10 +1303,9 @@ func consume() {
 		if !setup && status != "Login wurde nicht gespeichert." {
 			status = ""
 		}
-		if r.Rev == revision || !socketOnline {
-			entities = r.Items
-		}
+		entities = mergeSnapshot(entities, r.Items, r.Rev != revision)
 	}
+	reconcileMotions()
 	redrawWidgetSize()
 	invalidate()
 }
@@ -1122,7 +1334,7 @@ func fake() {
 		}
 		e.Attributes.Name = "Rollo " + strconv.Itoa(i+1)
 		e.Attributes.DeviceClass = "shutter"
-		e.Attributes.Features = coverCanOpen | coverCanClose | coverCanPosition
+		e.Attributes.Features = coverCanOpen | coverCanClose | coverCanPosition | coverCanStop
 		e.Attributes.Position = &p
 		covers = append(covers, e)
 	}
@@ -1134,6 +1346,18 @@ func fake() {
 	changeView(false)
 }
 func hitAction(id int) {
+	if overlay == "colors" && id >= 400 && id < 400+len(options) {
+		setThemeColor(id - 400)
+		return
+	}
+	if overlay == "devices" {
+		if action, ok := reorderButtons[id]; ok {
+			if ord, n, changed := moveEntity(entities, prefs.Order, action.id, action.direction); changed {
+				saveDeviceOrder(ord, n)
+			}
+			return
+		}
+	}
 	switch id {
 	case 1:
 		login()
@@ -1220,6 +1444,13 @@ func hitAction(id int) {
 		invalidate()
 	case 21:
 		showOverlay("layout")
+	case 27:
+		showOverlay("colors")
+	case 28:
+		if overlay == "colors" {
+			prefs.Colors = nil
+			refreshTheme()
+		}
 	case 22, 23:
 		prefs.Horizontal = id == 23
 		page = 0
@@ -1282,11 +1513,53 @@ func hitAction(id int) {
 type deviceDrag struct {
 	source, target       string
 	startX, startY, x, y int
+	grabOffset           int
 	active               bool
 }
 
 var drag deviceDrag
 
+var blendDLL = syscall.NewLazyDLL("msimg32.dll")
+
+func drawDragGhost(dc uintptr, es []Entity) {
+	if !drag.active {
+		return
+	}
+	name := ""
+	for _, e := range es {
+		if e.ID == drag.source {
+			name = e.Name()
+			break
+		}
+	}
+	if name == "" {
+		return
+	}
+	y := max(sc(deviceRowTop), min(sc(deviceRowTop+chooserSize()*deviceRowStep-32), drag.y-drag.grabOffset))
+	w, h := sc(width-32), sc(32)
+	dx := max(-sc(9), min(sc(9), (drag.x-drag.startX)/4))
+	x := sc(16) + dx
+	if w < 1 || h < 1 {
+		return
+	}
+	mem := call(G, "CreateCompatibleDC", dc)
+	if mem == 0 {
+		return
+	}
+	defer call(G, "DeleteDC", mem)
+	bmp := call(G, "CreateCompatibleBitmap", dc, num(w), num(h))
+	if bmp == 0 {
+		return
+	}
+	defer call(G, "DeleteObject", bmp)
+	old := call(G, "SelectObject", mem, bmp)
+	defer call(G, "SelectObject", mem, old)
+	solid(mem, rect{0, 0, int32(w), int32(h)}, accent)
+	label(mem, rect{int32(sc(9)), 0, int32(w - sc(38)), int32(h)}, name, fBold, uintptr(readableInk(uint32(accent))), false)
+	label(mem, rect{int32(w - sc(36)), 0, int32(w - sc(8)), int32(h)}, "⠿", fBold, uintptr(readableInk(uint32(accent))), true)
+	// AC_SRC_OVER, constant opacity, no per-pixel alpha.
+	call(blendDLL, "AlphaBlend", dc, num(x), num(y), num(w), num(h), mem, 0, 0, num(w), num(h), 0xaa0000)
+}
 func dragDown(es []Entity, src, dst string) bool {
 	for _, e := range es {
 		if e.ID == src {
@@ -1359,6 +1632,17 @@ func dragScroll() {
 		invalidate()
 	}
 }
+func saveDeviceOrder(ord []string, n int) {
+	prefs.Order = ord
+	if n < chooserPage {
+		chooserPage = n
+	} else if n >= chooserPage+chooserSize() {
+		chooserPage = n - chooserSize() + 1
+	}
+	page = 0
+	saveOrWarn()
+	invalidate()
+}
 func finishDrag(x, y int, cancel bool) {
 	if drag.source == "" {
 		return
@@ -1373,14 +1657,7 @@ func finishDrag(x, y int, cancel bool) {
 	if !cancel && overlay == "devices" {
 		if d.active && d.target != "" {
 			if ord, n, ok := placeEntity(entities, prefs.Order, d.source, d.target); ok {
-				prefs.Order = ord
-				if n < chooserPage {
-					chooserPage = n
-				} else if n >= chooserPage+chooserSize() {
-					chooserPage = n - chooserSize() + 1
-				}
-				page = 0
-				saveOrWarn()
+				saveDeviceOrder(ord, n)
 			}
 		} else if !d.active && dragLocation(x, y) == d.source {
 			toggleVisible(d.source)
@@ -1403,6 +1680,15 @@ func cursorOnTile(h uintptr, bounds rect) bool {
 		call(U, "ScreenToClient", h, ptr(&at)) != 0 && bounds.contains(at)
 }
 
+func cancelArrow() {
+	if heldArrow.target.id == "" {
+		return
+	}
+	heldArrow = arrowPress{}
+	if call(U, "GetCapture") == W {
+		call(U, "ReleaseCapture")
+	}
+}
 func cancelSwitchPress() {
 	if switchDown.tile.id == "" {
 		return
@@ -1480,16 +1766,27 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 		return editBrush
 	case 0x0201:
 		cancelSwitchPress()
+		cancelArrow()
 		x, y := int32(int16(l)), int32(int16(l>>16))
 		for _, b := range boxes {
 			r := b.R
 			if x >= r.L && x < r.R && y >= r.T && y < r.B {
 				if overlay == "devices" && b.ID >= 100000 {
 					if id, ok := boxEntities[b.ID]; ok {
-						drag = deviceDrag{source: id, startX: int(x), startY: int(y), x: int(x), y: int(y)}
+						drag = deviceDrag{source: id, startX: int(x), startY: int(y), x: int(x), y: int(y), grabOffset: int(y - r.T)}
 						call(U, "SetCapture", h)
 						return 0
 					}
+				}
+				if a, ok := coverArrows[b.ID]; ok {
+					if cursorOnTile(h, r) {
+						heldArrow = arrowPress{a, point{x, y}}
+						call(U, "SetCapture", h)
+						if call(U, "GetCapture") != h {
+							heldArrow = arrowPress{}
+						}
+					}
+					return 0
 				}
 				if tile, ok := switchTiles[b.ID]; ok {
 					if !setup && overlay == "" && pendingID == "" && (demo || online) && cursorOnTile(h, r) {
@@ -1532,6 +1829,12 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 		}
 		return 0
 	case 0x0200:
+		if heldArrow.target.id != "" {
+			if w&1 == 0 || !heldArrow.target.bounds.contains(point{int32(int16(l)), int32(int16(l >> 16))}) {
+				cancelArrow()
+			}
+			return 0
+		}
 		if switchDown.tile.id != "" {
 			if w&1 == 0 || !switchDown.staysInside(point{int32(int16(l)), int32(int16(l >> 16))}, int32(sc(5))) {
 				cancelSwitchPress()
@@ -1547,6 +1850,22 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 			return 0
 		}
 	case 0x0202:
+		if heldArrow.target.id != "" {
+			press := heldArrow
+			at := point{int32(int16(l)), int32(int16(l >> 16))}
+			ready := call(U, "GetCapture") == h && press.target.bounds.contains(at) && cursorOnTile(h, press.target.bounds) &&
+				absInt(int(at.X-press.start.X)) <= sc(5) && absInt(int(at.Y-press.start.Y)) <= sc(5)
+			cancelArrow()
+			if ready {
+				for _, a := range coverArrows {
+					if a == press.target {
+						activateCoverArrow(a)
+						break
+					}
+				}
+			}
+			return 0
+		}
 		if switchDown.tile.id != "" {
 			releaseSwitch(h, point{int32(int16(l)), int32(int16(l >> 16))})
 			return 0
@@ -1561,6 +1880,7 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 		}
 	case 0x001F, 0x0215:
 		cancelSwitchPress()
+		cancelArrow()
 		if coverDrag.id != "" {
 			finishCoverDrag(0, 0, true)
 			return 0
@@ -1572,6 +1892,7 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 	case 0x0006:
 		if uint16(w) == 0 {
 			cancelSwitchPress()
+			cancelArrow()
 		}
 	case 0x0100:
 		if w == 0x1B && coverDrag.id != "" {
@@ -1580,7 +1901,9 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 		}
 	case 0x020A:
 		cancelSwitchPress()
+		cancelArrow()
 		clear(switchTiles)
+		clear(coverArrows)
 		if coverDrag.id != "" {
 			return 0
 		}
@@ -1608,8 +1931,15 @@ func wnd(h uintptr, m uint32, w, l uintptr) uintptr {
 			dragScroll()
 			return 0
 		}
+		// Drain queued results even if Windows did not deliver the original custom wake message.
+		for n := 0; n < 16 && len(res) > 0; n++ {
+			consume()
+		}
+		for n := 0; n < 32 && len(wire) > 0; n++ {
+			consumeWire()
+		}
 		pollTicks++
-		if !socketOnline || pollTicks%15 == 0 {
+		if !socketOnline || len(motion) > 0 || pollTicks%4 == 0 {
 			poll()
 		}
 		return 0
@@ -1647,6 +1977,7 @@ func main() {
 	} else {
 		load()
 	}
+	applyTheme()
 	Inst = call(K, "GetModuleHandleW", 0)
 	fBig, fBody, fSmall, fBold = font(23, 650), font(15, 400), font(12, 450), font(14, 650)
 	editBrush = brush(panel)
@@ -1699,7 +2030,7 @@ func main() {
 		startLive(active)
 		poll()
 	}
-	call(U, "SetTimer", W, 1, 4000, 0)
+	call(U, "SetTimer", W, 1, 2000, 0)
 	var m message
 	for {
 		a := int32(call(U, "GetMessageW", ptr(&m), 0, 0, 0))
@@ -1708,6 +2039,10 @@ func main() {
 		}
 		if m.Message == 0x100 {
 			if m.W == 27 {
+				if heldArrow.target.id != "" {
+					cancelArrow()
+					continue
+				}
 				if switchDown.tile.id != "" {
 					cancelSwitchPress()
 					continue

@@ -10,6 +10,7 @@ const (
 	coverCanOpen = 1 << iota
 	coverCanClose
 	coverCanPosition
+	coverCanStop
 )
 
 func supportedEntity(e Entity) bool {
@@ -41,11 +42,11 @@ func coverPosition(e Entity) (int, bool) {
 	if !coverAvailable(e) {
 		return 0, false
 	}
-	if p := e.Attributes.Position; p != nil && *p >= 0 && *p <= 100 {
-		return *p, true
-	}
 	if e.State == "closed" {
 		return 0, true
+	}
+	if p := e.Attributes.Position; p != nil && *p >= 0 && *p <= 100 {
+		return *p, true
 	}
 	// "open" can mean partially open on position-capable hardware.
 	if e.State == "open" && e.Attributes.Features&coverCanPosition == 0 {
@@ -76,14 +77,57 @@ func coverButtonTarget(e Entity) (int, bool) {
 	return 0, false
 }
 
+const coverStop = -2
+
+func coverDirection(e Entity) int {
+	if e.State == "opening" {
+		return 100
+	}
+	if e.State == "closing" {
+		return 0
+	}
+	return -1
+}
+
+func coverAtEnd(e Entity, target int) bool {
+	if !coverAvailable(e) || coverDirection(e) >= 0 {
+		return false
+	}
+	p, ok := coverPosition(e)
+	return ok && p == target
+}
+
+func coverArrowAction(e Entity, target, lastDirection int) (int, bool) {
+	if !coverAvailable(e) || (target != 0 && target != 100) {
+		return 0, false
+	}
+	actual := coverDirection(e)
+	if actual < 0 {
+		actual = lastDirection
+	}
+	if actual == target {
+		return coverStop, e.Attributes.Features&coverCanStop != 0
+	}
+	if coverAtEnd(e, target) {
+		return 0, false
+	}
+	_, _, err := coverService(e, target)
+	return target, err == nil
+}
+
 func coverService(e Entity, opened int) (string, []byte, error) {
-	if !coverAvailable(e) || opened < 0 || opened > 100 {
+	if !coverAvailable(e) || opened != coverStop && (opened < 0 || opened > 100) {
 		return "", nil, errors.New("Rollo gerade nicht verfügbar.")
 	}
 	f := e.Attributes.Features
 	op := ""
 	data := map[string]any{"entity_id": e.ID}
 	switch {
+	case opened == coverStop:
+		if f&coverCanStop == 0 {
+			return "", nil, errors.New("Dieses Rollo unterstützt Stopp nicht.")
+		}
+		op = "stop_cover"
 	case opened == 100 && f&coverCanOpen != 0:
 		op = "open_cover"
 	case opened == 0 && f&coverCanClose != 0:
