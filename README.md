@@ -1,5 +1,7 @@
 # Fibonacci Home Assistant Leiste
 
+![Demo preview of the vertical and horizontal Fibonacci layouts / Demo-Vorschau beider Ansichten](fibonacci-preview.png)
+
 ## English
 
 A portable desktop strip for **Windows 10/11 x64** to control your Home Assistant lights and switches. No browser or installer required.
